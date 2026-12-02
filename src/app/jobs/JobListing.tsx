@@ -17,6 +17,7 @@ import {
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useLocalization } from '../../localization/LocalizationContext';
+import { CategoryItem, categoryService } from '../api/categoryService';
 import { JobItem, JobQueryParams, jobsService } from '../api/jobService';
 
 export type DateFilterKey = 'all' | 'today' | '3d' | '7d' | '30d';
@@ -46,17 +47,6 @@ const DISPLAY_FONT = Platform.select({
   android: 'ProximaNova-Bold',
   default: STANDARD_FONT,
 });
-
-const ROLE_FILTERS = [
-  { key: 'All', labelKey: 'roleAll' },
-  { key: 'Waiter', labelKey: 'roleWaiter' },
-  { key: 'Barista', labelKey: 'roleBarista' },
-  { key: 'Driver', labelKey: 'roleDriver' },
-  { key: 'IT', labelKey: 'roleIT' },
-  { key: 'Chef', labelKey: 'roleChef' },
-  { key: 'Cleaner', labelKey: 'roleCleaner' },
-  { key: 'Warehouse', labelKey: 'roleWarehouse' },
-] as const;
 
 const DATE_SORT_OPTIONS = [
   { key: 'today', labelKey: 'dateToday' },
@@ -114,6 +104,10 @@ export default function JobsListingScreen({
   const mode = propMode ?? route.params?.mode ?? 'standard';
   const isGigsMode = mode === 'quick-gigs';
 
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
+
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -122,9 +116,8 @@ export default function JobsListingScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Search, Role Pills, Date & Sort State
+  // Search, Date & Sort State
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRole, setSelectedRole] = useState<string>('All');
   const [dateFilter, setDateFilter] = useState<DateFilterKey>('all');
   const [sortBy, setSortBy] = useState<SortOptionKey>('newest');
 
@@ -139,6 +132,37 @@ export default function JobsListingScreen({
   const [draftNoExpOnly, setDraftNoExpOnly] = useState(false);
   const [draftCity, setDraftCity] = useState('');
   const [draftSortBy, setDraftSortBy] = useState<SortOptionKey>('newest');
+
+  const fetchCategories = useCallback(async () => {
+    try {
+      setLoadingCategories(true);
+      const rawResponse: any = await categoryService.getCategories();
+      const payload = rawResponse?.data?.categories ? rawResponse.data : rawResponse;
+      const list: CategoryItem[] = Array.isArray(payload?.categories)
+        ? payload.categories
+        : Array.isArray(payload)
+          ? payload
+          : [];
+      setCategories(list.filter((cat) => cat.isActive !== false));
+    } catch (err) {
+      console.warn('[JobListing] Failed to load categories:', err);
+      setCategories([]);
+    } finally {
+      setLoadingCategories(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
+  const categoryNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const cat of categories) {
+      map.set(cat._id, cat.name);
+    }
+    return map;
+  }, [categories]);
 
   const fetchJobs = useCallback(
     async ({
@@ -161,6 +185,9 @@ export default function JobsListingScreen({
           limit: 10,
         };
 
+        if (selectedCategoryId !== 'ALL') {
+          params.category = selectedCategoryId;
+        }
         if (cityFilter.trim()) {
           params.ukCity = cityFilter.trim();
         }
@@ -205,7 +232,14 @@ export default function JobsListingScreen({
         setRefreshing(false);
       }
     },
-    [cityFilter, isGigsMode, noExperienceOnly, studentFriendlyOnly, t]
+    [
+      cityFilter,
+      isGigsMode,
+      noExperienceOnly,
+      selectedCategoryId,
+      studentFriendlyOnly,
+      t,
+    ]
   );
 
   useEffect(() => {
@@ -268,7 +302,7 @@ export default function JobsListingScreen({
     setNoExperienceOnly(false);
     setCityFilter('');
     setSortBy('newest');
-    setSelectedRole('All');
+    setSelectedCategoryId('ALL');
     setDateFilter('all');
     setSearchQuery('');
     setFilterModalVisible(false);
@@ -293,19 +327,14 @@ export default function JobsListingScreen({
             .toLowerCase()
             .includes(queryLower);
           const cityMatch = (job.ukCity || '').toLowerCase().includes(queryLower);
-          if (!titleMatch && !companyMatch && !descMatch && !cityMatch) return false;
-        }
-
-        if (selectedRole !== 'All') {
-          const roleLower = selectedRole.toLowerCase();
-          const titleMatch = (job.title || '').toLowerCase().includes(roleLower);
-          const descMatch = stripHtmlToPreview(job.description, 500)
-            .toLowerCase()
-            .includes(roleLower);
-          const catMatch =
-            typeof job.category === 'string' &&
-            job.category.toLowerCase().includes(roleLower);
-          if (!titleMatch && !descMatch && !catMatch) return false;
+          const catName =
+            typeof job.category === 'string'
+              ? (categoryNameById.get(job.category) || job.category).toLowerCase()
+              : '';
+          const catMatch = catName.includes(queryLower);
+          if (!titleMatch && !companyMatch && !descMatch && !cityMatch && !catMatch) {
+            return false;
+          }
         }
 
         if (cutoff !== null && job.createdAt) {
@@ -323,7 +352,7 @@ export default function JobsListingScreen({
         const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         return sortBy === 'oldest' ? timeA - timeB : timeB - timeA;
       });
-  }, [dateFilter, jobs, searchQuery, selectedRole, sortBy]);
+  }, [categoryNameById, dateFilter, jobs, searchQuery, sortBy]);
 
   const renderJobCard = ({ item }: { item: JobItem }) => {
     const payLabel = item.salaryRange || t('competitivePay');
@@ -386,7 +415,7 @@ export default function JobsListingScreen({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content"  />
+      <StatusBar barStyle="light-content" />
 
       {/* Emerald Header with Search Bar */}
       <View style={styles.header}>
@@ -430,20 +459,42 @@ export default function JobsListingScreen({
         </View>
       </View>
 
-      {/* White Surface: Horizontal Role Tabs + Date Sorting + Filter Trigger */}
+      {/* White Surface: Dynamic Category Pills + Date Sorting + Filter Trigger */}
       <View style={styles.filterBar}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.roleScroll}
         >
-          {ROLE_FILTERS.map((role) => {
-            const isSelected = selectedRole === role.key;
+          <TouchableOpacity
+            style={[
+              styles.rolePill,
+              selectedCategoryId === 'ALL' && styles.rolePillSelected,
+            ]}
+            onPress={() => setSelectedCategoryId('ALL')}
+            activeOpacity={0.85}
+          >
+            <Text
+              style={[
+                styles.rolePillText,
+                selectedCategoryId === 'ALL' && styles.rolePillTextSelected,
+              ]}
+            >
+              {t('roleAll')}
+            </Text>
+          </TouchableOpacity>
+
+          {categories.map((cat) => {
+            const isSelected = selectedCategoryId === cat._id;
             return (
               <TouchableOpacity
-                key={role.key}
+                key={cat._id}
                 style={[styles.rolePill, isSelected && styles.rolePillSelected]}
-                onPress={() => setSelectedRole(role.key)}
+                onPress={() =>
+                  setSelectedCategoryId((prev) =>
+                    prev === cat._id ? 'ALL' : cat._id
+                  )
+                }
                 activeOpacity={0.85}
               >
                 <Text
@@ -452,11 +503,17 @@ export default function JobsListingScreen({
                     isSelected && styles.rolePillTextSelected,
                   ]}
                 >
-                  {t(role.labelKey)}
+                  {cat.name}
                 </Text>
               </TouchableOpacity>
             );
           })}
+
+          {loadingCategories ? (
+            <View style={styles.catLoadingPill}>
+              <ActivityIndicator size="small" color="#064E3B" />
+            </View>
+          ) : null}
         </ScrollView>
 
         <View style={styles.sortFilterRow}>
@@ -522,7 +579,10 @@ export default function JobsListingScreen({
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity
             style={styles.retryBtn}
-            onPress={() => fetchJobs({ targetPage: 1 })}
+            onPress={() => {
+              fetchCategories();
+              fetchJobs({ targetPage: 1 });
+            }}
           >
             <Text style={styles.retryBtnText}>{t('retryButton')}</Text>
           </TouchableOpacity>
@@ -539,7 +599,10 @@ export default function JobsListingScreen({
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => fetchJobs({ targetPage: 1, isRefresh: true })}
+              onRefresh={() => {
+                fetchCategories();
+                fetchJobs({ targetPage: 1, isRefresh: true });
+              }}
               tintColor="#064E3B"
             />
           }
@@ -746,6 +809,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 8,
     marginBottom: 10,
+    alignItems: 'center',
   },
   rolePill: {
     paddingHorizontal: 14,
@@ -767,6 +831,10 @@ const styles = StyleSheet.create({
   },
   rolePillTextSelected: {
     color: '#FFFFFF',
+  },
+  catLoadingPill: {
+    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
   sortFilterRow: {
     flexDirection: 'row',
