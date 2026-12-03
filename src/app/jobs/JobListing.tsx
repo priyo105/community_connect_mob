@@ -23,7 +23,8 @@ import { JobItem, JobQueryParams, jobsService } from '../api/jobService';
 export type DateFilterKey = 'all' | 'today' | '3d' | '7d' | '30d';
 export type SortOptionKey = 'newest' | 'oldest' | 'title';
 
-type JobsStackParamList = {
+export type JobsStackParamList = {
+  JobsAndGigsHub: undefined;
   JobsListing: { mode?: 'standard' | 'quick-gigs' };
   JobDetail: { job: JobItem };
   PostJob: { mode?: 'standard' | 'quick-gigs' };
@@ -116,17 +117,14 @@ export default function JobsListingScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Search, Date & Sort State
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFilter, setDateFilter] = useState<DateFilterKey>('all');
   const [sortBy, setSortBy] = useState<SortOptionKey>('newest');
 
-  // Active Filter State (sent as query params to API)
   const [studentFriendlyOnly, setStudentFriendlyOnly] = useState(false);
   const [noExperienceOnly, setNoExperienceOnly] = useState(false);
   const [cityFilter, setCityFilter] = useState('');
 
-  // Modal Draft State
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [draftStudentOnly, setDraftStudentOnly] = useState(false);
   const [draftNoExpOnly, setDraftNoExpOnly] = useState(false);
@@ -202,10 +200,12 @@ export default function JobsListingScreen({
           ? await jobsService.getQuickGigs(params)
           : await jobsService.getStandardJobs(params);
 
-        const payload = rawResponse?.data?.jobs ? rawResponse.data : rawResponse;
+        const payload = rawResponse?.data?.jobs || rawResponse?.data?.quickGigs
+          ? rawResponse.data
+          : rawResponse;
         const fetchedList: JobItem[] = Array.isArray(payload)
           ? payload
-          : payload?.jobs || [];
+          : payload?.jobs || payload?.quickGigs || [];
         const pagination = payload?.pagination;
 
         setPage(pagination?.page || targetPage);
@@ -261,11 +261,8 @@ export default function JobsListingScreen({
   };
 
   const handleCardPress = (job: JobItem) => {
-    if (onSelectJob) {
-      onSelectJob(job);
-    } else {
-      navigation.navigate('JobDetail', { job });
-    }
+    onSelectJob?.(job);
+    navigation.navigate('JobDetail', { job });
   };
 
   const handleFabPress = () => {
@@ -385,7 +382,6 @@ export default function JobsListingScreen({
           </Text>
         ) : null}
 
-        {/* Light-Background Colorful Tags */}
         <View style={styles.tagsRow}>
           <View style={[styles.lightTag, styles.salaryTag]}>
             <Text style={[styles.lightTagText, styles.salaryTagText]}>
@@ -417,7 +413,6 @@ export default function JobsListingScreen({
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" />
 
-      {/* Emerald Header with Search Bar */}
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <TouchableOpacity
@@ -459,7 +454,6 @@ export default function JobsListingScreen({
         </View>
       </View>
 
-      {/* White Surface: Dynamic Category Pills + Date Sorting + Filter Trigger */}
       <View style={styles.filterBar}>
         <ScrollView
           horizontal
@@ -568,7 +562,6 @@ export default function JobsListingScreen({
         </View>
       </View>
 
-      {/* Job / Gig Feed */}
       {loading ? (
         <View style={styles.centerBox}>
           <ActivityIndicator size="small" color="#064E3B" />
@@ -621,7 +614,6 @@ export default function JobsListingScreen({
         />
       )}
 
-      {/* Floating Action Button (FAB) for Posting */}
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.88}
@@ -633,7 +625,6 @@ export default function JobsListingScreen({
         </Text>
       </TouchableOpacity>
 
-      {/* Filter & Sort Modal View */}
       <Modal
         visible={filterModalVisible}
         animationType="slide"

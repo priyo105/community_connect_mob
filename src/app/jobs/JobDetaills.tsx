@@ -20,6 +20,7 @@ import { JobItem } from '../api/jobService';
 type JobsStackParamList = {
   JobsListing: { mode?: 'standard' | 'quick-gigs' };
   JobDetail: { job: JobItem };
+  ApplyJob: { job: JobItem };
   PostJob: { mode?: 'standard' | 'quick-gigs' };
 };
 
@@ -235,26 +236,16 @@ export default function JobDetailScreen({
       // Ignore share cancellation
     }
   };
+const handleApply = () => {
+  if (onApplyPress) {
+    onApplyPress(job);
+    return;
+  }
 
-  const handleApply = () => {
-    if (onApplyPress) {
-      onApplyPress(job);
-      return;
-    }
-    Alert.alert(
-      'Apply for Position',
-      `Submit your interest for ${job.title}${job.companyName ? ` at ${job.companyName}` : ''}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm Apply',
-          onPress: () =>
-            Alert.alert('Application Sent', `Your application for ${job.title} has been recorded.`),
-        },
-      ]
-    );
-  };
-
+  navigation.navigate('ApplyJob', {
+    job,
+  });
+};
   const jobTypeLabel =
     job.feedType === 'quick-gig' ? 'Quick Gig' : 'Standard Job';
 

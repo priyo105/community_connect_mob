@@ -4,11 +4,13 @@ import HomeScreen from '../app/home/HomeScreen';
 import JobsAndGigsScreen from '../app/jobs/JobCategorySelection';
 import JobsListingScreen from '@/app/jobs/JobListing';
 import JobDetailScreen from '@/app/jobs/JobDetaills';
+import ApplyJobScreen from '@/app/jobs/ApplyJobs/ApplyJobsScreen';
 export type HomeStackParamList = {
   HomeDashboard: undefined;
   JobsAndGigsHub: undefined;
   JobsListing: { mode: 'standard' | 'quick-gigs' };
   JobDetail: undefined;
+  ApplyJob: undefined;
 };
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -27,7 +29,7 @@ export default function HomeStackNavigator({ user }: { user: any }) {
             onSelectMode={(mode) =>
               props.navigation.navigate('JobsListing', { mode })
             }
-            onPostPress={() => {}}
+            onPostPress={() => { }}
             onBack={() => props.navigation.goBack()}
           />
         )}
@@ -35,6 +37,11 @@ export default function HomeStackNavigator({ user }: { user: any }) {
 
       <Stack.Screen name="JobsListing" component={JobsListingScreen} />
       <Stack.Screen name='JobDetail' component={JobDetailScreen} />
+      <Stack.Screen
+        name="ApplyJob"
+        component={ApplyJobScreen}
+        options={{ headerShown: false }}
+      />
     </Stack.Navigator>
   );
 }
