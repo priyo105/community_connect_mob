@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,11 +17,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useLocalization } from '../../localization/LocalizationContext';
+import { applicationService } from '../api/applicationService';
 import { CategoryItem, categoryService } from '../api/categoryService';
 import { JobItem, JobQueryParams, jobsService } from '../api/jobService';
+
+const APPLIED_JOBS_KEY = '@deshi_connect_applied_jobs';
+let hasSyncedAppliedThisSession = false;
 
 export type DateFilterKey = 'all' | 'today' | '3d' | '7d' | '30d';
 export type SortOptionKey = 'newest' | 'oldest' | 'title';
@@ -110,6 +115,7 @@ export default function JobsListingScreen({
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
 
   const [jobs, setJobs] = useState<JobItem[]>([]);
+  const [appliedJobIds, setAppliedJobIds] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -130,6 +136,43 @@ export default function JobsListingScreen({
   const [draftNoExpOnly, setDraftNoExpOnly] = useState(false);
   const [draftCity, setDraftCity] = useState('');
   const [draftSortBy, setDraftSortBy] = useState<SortOptionKey>('newest');
+
+  const loadAppliedJobs = useCallback(async (forceSync = false) => {
+    try {
+      const raw = await AsyncStorage.getItem(APPLIED_JOBS_KEY);
+      const cachedIds: string[] = raw ? JSON.parse(raw) : [];
+      const normalized = Array.isArray(cachedIds) ? cachedIds.map(String) : [];
+      setAppliedJobIds(normalized);
+
+      if (!forceSync && hasSyncedAppliedThisSession) {
+        return;
+      }
+
+      const res: any = await (applicationService as any).getMyApplications?.();
+      if (res) {
+        const list = Array.isArray(res)
+          ? res
+          : res?.applications || res?.data || [];
+
+        const backendIds: string[] = list
+          .map((item: any) => item?.jobId?._id || item?.jobId)
+          .filter(Boolean)
+          .map(String);
+
+        hasSyncedAppliedThisSession = true;
+        await AsyncStorage.setItem(APPLIED_JOBS_KEY, JSON.stringify(backendIds));
+        setAppliedJobIds(backendIds);
+      }
+    } catch {
+      // Keep local cache if offline or token is unavailable
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAppliedJobs(false);
+    }, [loadAppliedJobs])
+  );
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -352,13 +395,14 @@ export default function JobsListingScreen({
   }, [categoryNameById, dateFilter, jobs, searchQuery, sortBy]);
 
   const renderJobCard = ({ item }: { item: JobItem }) => {
+    const isApplied = appliedJobIds.includes(String(item._id));
     const payLabel = item.salaryRange || t('competitivePay');
     const cityLabel = item.ukCity || t('ukLocationFallback');
     const descriptionPreview = stripHtmlToPreview(item.description, 130);
 
     return (
       <TouchableOpacity
-        style={styles.card}
+        style={[styles.card, isApplied && styles.cardApplied]}
         activeOpacity={0.9}
         onPress={() => handleCardPress(item)}
       >
@@ -373,7 +417,14 @@ export default function JobsListingScreen({
               </Text>
             ) : null}
           </View>
-          <Text style={styles.cityText}>{cityLabel}</Text>
+          <View style={styles.topRightWrap}>
+            {isApplied ? (
+              <View style={styles.appliedBadge}>
+                <Text style={styles.appliedBadgeText}>✓ Applied</Text>
+              </View>
+            ) : null}
+            <Text style={styles.cityText}>{cityLabel}</Text>
+          </View>
         </View>
 
         {descriptionPreview ? (
@@ -595,6 +646,7 @@ export default function JobsListingScreen({
               onRefresh={() => {
                 fetchCategories();
                 fetchJobs({ targetPage: 1, isRefresh: true });
+                loadAppliedJobs(true);
               }}
               tintColor="#064E3B"
             />
@@ -900,6 +952,10 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 2,
   },
+  cardApplied: {
+    borderColor: '#10B981',
+    backgroundColor: '#F0FDF4',
+  },
   cardTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -909,6 +965,24 @@ const styles = StyleSheet.create({
   },
   cardTitleWrap: {
     flex: 1,
+  },
+  topRightWrap: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  appliedBadge: {
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  appliedBadgeText: {
+    fontSize: 11,
+    fontFamily: DISPLAY_FONT,
+    fontWeight: '700',
+    color: '#064E3B',
   },
   jobTitle: {
     fontSize: 16,

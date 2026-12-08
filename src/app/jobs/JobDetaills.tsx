@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,10 +15,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { applicationService } from '../api/applicationService';
 import { CategoryItem, categoryService } from '../api/categoryService';
 import { JobItem } from '../api/jobService';
+
+const APPLIED_JOBS_KEY = '@deshi_connect_applied_jobs';
 
 type JobsStackParamList = {
   JobsListing: { mode?: 'standard' | 'quick-gigs' };
@@ -143,10 +147,53 @@ export default function JobDetailScreen({
   const job = propJob ?? route.params?.job;
 
   const [savedForLater, setSavedForLater] = useState(false);
+  const [alreadyApplied, setAlreadyApplied] = useState(false);
   const [categoryName, setCategoryName] = useState<string>(
     typeof job?.category === 'string' ? job.category : 'General'
   );
   const [loadingCategory, setLoadingCategory] = useState(false);
+
+  const checkAppliedStatus = useCallback(async () => {
+    if (!job?._id) return;
+    const targetId = String(job._id);
+
+    try {
+      // 1. Check local cache first for immediate UI update
+      const raw = await AsyncStorage.getItem(APPLIED_JOBS_KEY);
+      const cachedIds: string[] = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(cachedIds) && cachedIds.map(String).includes(targetId)) {
+        setAlreadyApplied(true);
+      }
+
+      // 2. Fetch user's applications from backend and sync cache
+      const res: any = await (applicationService as any).getMyApplications?.();
+      if (res) {
+        const list = Array.isArray(res)
+          ? res
+          : res?.applications || res?.data || [];
+
+        const backendIds: string[] = list
+          .map((item: any) => item?.jobId?._id || item?.jobId)
+          .filter(Boolean)
+          .map(String);
+
+        await AsyncStorage.setItem(APPLIED_JOBS_KEY, JSON.stringify(backendIds));
+        setAlreadyApplied(backendIds.includes(targetId));
+      }
+    } catch (err) {
+      console.log('[JobDetailScreen] Applied check error:', err);
+    }
+  }, [job?._id]);
+
+  useEffect(() => {
+    checkAppliedStatus();
+  }, [checkAppliedStatus]);
+
+  useFocusEffect(
+    useCallback(() => {
+      checkAppliedStatus();
+    }, [checkAppliedStatus])
+  );
 
   const loadCategoryLabel = useCallback(async () => {
     if (!job?.category) {
@@ -236,22 +283,29 @@ export default function JobDetailScreen({
       // Ignore share cancellation
     }
   };
-const handleApply = () => {
-  if (onApplyPress) {
-    onApplyPress(job);
-    return;
-  }
 
-  navigation.navigate('ApplyJob', {
-    job,
-  });
-};
+  const handleApply = () => {
+    if (alreadyApplied) {
+      Alert.alert('You have already applied');
+      return;
+    }
+
+    if (onApplyPress) {
+      onApplyPress(job);
+      return;
+    }
+
+    navigation.navigate('ApplyJob', {
+      job,
+    });
+  };
+
   const jobTypeLabel =
     job.feedType === 'quick-gig' ? 'Quick Gig' : 'Standard Job';
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content"  />
+      <StatusBar barStyle="light-content" />
 
       {/* Top Emerald Navigation Header */}
       <View style={styles.topBar}>
@@ -272,7 +326,13 @@ const handleApply = () => {
         showsVerticalScrollIndicator={false}
       >
         {/* Main Role & Company Card */}
-        <View style={styles.heroCard}>
+        <View style={[styles.heroCard, alreadyApplied && styles.heroCardApplied]}>
+          {alreadyApplied ? (
+            <View style={styles.alreadyAppliedBadge}>
+              <Text style={styles.alreadyAppliedBadgeText}>✓ Already Applied</Text>
+            </View>
+          ) : null}
+
           <View style={styles.companyBadge}>
             <Text style={styles.companyBadgeText}>
               {(job.companyName || job.title || 'DC').slice(0, 2).toUpperCase()}
@@ -411,7 +471,7 @@ const handleApply = () => {
         </View>
       </ScrollView>
 
-      {/* Bottom Sticky Action Bar: Save for Later + Apply */}
+      {/* Bottom Sticky Action Bar: Save for Later + Apply / Applied */}
       <View style={styles.bottomBar}>
         <TouchableOpacity
           style={[styles.saveBtn, savedForLater && styles.saveBtnActive]}
@@ -424,11 +484,13 @@ const handleApply = () => {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.applyBtn}
+          style={[styles.applyBtn, alreadyApplied && styles.appliedBtn]}
           onPress={handleApply}
           activeOpacity={0.88}
         >
-          <Text style={styles.applyBtnText}>Apply Now</Text>
+          <Text style={styles.applyBtnText}>
+            {alreadyApplied ? 'Applied' : 'Apply Now'}
+          </Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -483,6 +545,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+  },
+  heroCardApplied: {
+    borderColor: '#10B981',
+    backgroundColor: '#F0FDF4',
+  },
+  alreadyAppliedBadge: {
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 12,
+  },
+  alreadyAppliedBadgeText: {
+    fontSize: 12,
+    fontFamily: DISPLAY_FONT,
+    fontWeight: '700',
+    color: '#064E3B',
   },
   companyBadge: {
     width: 56,
@@ -708,6 +789,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#DC2626',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  appliedBtn: {
+    backgroundColor: '#064E3B',
   },
   applyBtnText: {
     fontSize: 15,
