@@ -1,4 +1,5 @@
-import React from 'react';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
 import {
   Platform,
   SafeAreaView,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useLocalization } from '../../localization/LocalizationContext';
-import { useNavigation } from '@react-navigation/native';
+import { applicationService } from '../api/applicationService';
 
 export type JobBrowseMode = 'standard' | 'quick-gigs';
 
@@ -18,6 +19,7 @@ interface JobsAndGigsHubScreenProps {
   onSelectMode: (mode: JobBrowseMode) => void;
   onPostPress?: () => void;
   onBack?: () => void;
+  onAppliedJobsPress?: () => void;
 }
 
 const STANDARD_FONT = Platform.select({
@@ -36,13 +38,41 @@ export default function JobsAndGigsHubScreen({
   onSelectMode,
   onPostPress,
   onBack,
+  onAppliedJobsPress,
 }: JobsAndGigsHubScreenProps) {
   const { t } = useLocalization();
   const navigation = useNavigation<any>();
+  const [appliedCount, setAppliedCount] = useState<number>(0);
+
+  const loadAppliedCount = useCallback(async () => {
+    try {
+      const res = await applicationService.getMyApplications();
+      if (typeof res.count === 'number') {
+        setAppliedCount(res.count);
+      } else if (Array.isArray(res.applications)) {
+        setAppliedCount(res.applications.length);
+      }
+    } catch {
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAppliedCount();
+    }, [loadAppliedCount])
+  );
+
+  const handleOpenAppliedJobs = () => {
+    if (onAppliedJobsPress) {
+      onAppliedJobsPress();
+      return;
+    }
+    navigation.navigate('appliedjob');
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content"  />
+      <StatusBar barStyle="light-content" />
 
       {/* Emerald Header */}
       <View style={styles.header}>
@@ -88,7 +118,10 @@ export default function JobsAndGigsHubScreen({
         <TouchableOpacity
           style={[styles.optionCard, styles.standardCard]}
           activeOpacity={0.92}
-          onPress={() => {navigation.navigate('JobsListing')}}
+          onPress={() => {
+            onSelectMode('standard');
+            navigation.navigate('JobsListing');
+          }}
         >
           <View style={styles.cardTopRow}>
             <View style={[styles.iconBadge, styles.standardIconBadge]}>
@@ -172,6 +205,36 @@ export default function JobsAndGigsHubScreen({
             <Text style={[styles.ctaArrow, { color: '#DC2626' }]}>→</Text>
           </View>
         </TouchableOpacity>
+
+        {/* Option 3: Applied Jobs */}
+        <TouchableOpacity
+          style={[styles.optionCard, styles.appliedCard]}
+          activeOpacity={0.92}
+          onPress={handleOpenAppliedJobs}
+        >
+          <View style={styles.cardTopRow}>
+            <View style={[styles.iconBadge, styles.appliedIconBadge]}>
+              <Text style={styles.iconEmoji}>✅</Text>
+            </View>
+            <View style={[styles.typeTag, styles.appliedTag]}>
+              <Text style={[styles.typeTagText, styles.appliedTagText]}>
+                {appliedCount} Applied
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.cardTitle}>Applied Jobs</Text>
+          <Text style={styles.cardDescription}>
+            Track your submitted applications, review status, and job activity in one place.
+          </Text>
+
+          <View style={styles.cardFooter}>
+            <Text style={[styles.ctaLabel, { color: '#047857' }]}>
+              View Applied Jobs
+            </Text>
+            <Text style={[styles.ctaArrow, { color: '#047857' }]}>→</Text>
+          </View>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -250,6 +313,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 16,
+    paddingBottom: 32,
   },
   optionCard: {
     backgroundColor: '#FFFFFF',
@@ -267,6 +331,9 @@ const styles = StyleSheet.create({
   },
   gigCard: {
     borderColor: '#FECACA',
+  },
+  appliedCard: {
+    borderColor: '#6EE7B7',
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -287,6 +354,9 @@ const styles = StyleSheet.create({
   gigIconBadge: {
     backgroundColor: '#FEF2F2',
   },
+  appliedIconBadge: {
+    backgroundColor: '#ECFDF5',
+  },
   iconEmoji: {
     fontSize: 22,
   },
@@ -301,6 +371,9 @@ const styles = StyleSheet.create({
   gigTag: {
     backgroundColor: '#FEE2E2',
   },
+  appliedTag: {
+    backgroundColor: '#D1FAE5',
+  },
   typeTagText: {
     fontSize: 12,
     fontFamily: STANDARD_FONT,
@@ -311,6 +384,9 @@ const styles = StyleSheet.create({
   },
   gigTagText: {
     color: '#DC2626',
+  },
+  appliedTagText: {
+    color: '#047857',
   },
   cardTitle: {
     fontSize: 20,

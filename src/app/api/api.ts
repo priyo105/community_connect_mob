@@ -10,8 +10,6 @@ export const apiClient = axios.create({
   },
 });
 
-
-
 apiClient.interceptors.request.use(
   async (config) => {
     const token = await tokenStorage.getAccessToken();
@@ -23,7 +21,6 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// 2. RESPONSE INTERCEPTOR: Handle 401 and refresh token logic automatically
 let isRefreshing = false;
 let failedQueue: Array<{
   resolve: (token: string) => void;
@@ -41,15 +38,29 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = [];
 };
 
+function isAuthTokenExpiredError(error: any): boolean {
+  const status = error.response?.status;
+  if (status === 401) return true;
+
+  if (status === 403) {
+    const message = String(error.response?.data?.message || '').toLowerCase();
+    return (
+      message.includes('invalid or expired token') ||
+      message.includes('token expired') ||
+      message.includes('jwt expired')
+    );
+  }
+
+  return false;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    // Check if error is 401 Unauthorized and we haven't tried retrying yet
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (originalRequest && isAuthTokenExpiredError(error) && !originalRequest._retry) {
       if (isRefreshing) {
-        // If already refreshing, queue this request until the new token comes back
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
@@ -69,17 +80,14 @@ apiClient.interceptors.response.use(
           throw new Error('No refresh token available');
         }
 
-        // Call your refresh token endpoint (Adjust URL path if backend differs)
         const response = await axios.post(`${BASE_URL}/auth/refresh-token`, {
-          refreshToken: refreshToken,
+          refreshToken,
         });
 
         const { accessToken, refreshToken: newRefreshToken } = response.data;
 
-        // Save new tokens
         await tokenStorage.setTokens(accessToken, newRefreshToken);
 
-        // Update authorization header on client and retry original request
         apiClient.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
 
@@ -91,10 +99,7 @@ apiClient.interceptors.response.use(
         processQueue(refreshError, null);
         isRefreshing = false;
 
-        // Refresh token failed/expired -> Log user out & clear tokens
         await tokenStorage.clearTokens();
-        // TODO: Trigger navigation back to Login screen here if needed
-
         return Promise.reject(refreshError);
       }
     }

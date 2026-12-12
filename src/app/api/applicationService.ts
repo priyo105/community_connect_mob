@@ -7,6 +7,7 @@ export interface ApplyJobPayload {
   applicantName: string;
   applicantEmail: string;
   phoneNumber?: string;
+  applicantContact?: string;
   relevantExperience?: string;
   expectedSalary?: string;
   coverNote?: string;
@@ -14,22 +15,29 @@ export interface ApplyJobPayload {
   portfolioUrl?: string;
 }
 
+export interface PopulatedJobSummary {
+  _id: string;
+  title: string;
+  companyName?: string;
+  feedType?: 'standard' | 'quick_gig' | 'quick-gig' | string;
+  ukCity?: string;
+  salaryRange?: string;
+  description?: string;
+  deadline?: string;
+  gigShiftDate?: string;
+  isStudentFriendly?: boolean;
+  noExperienceRequired?: boolean;
+  isActive?: boolean;
+  isExpired?: boolean;
+}
+
 export interface JobApplicationItem {
   _id: string;
-  jobId:
-    | string
-    | {
-        _id: string;
-        title: string;
-        companyName?: string;
-        ukCity?: string;
-        salaryRange?: string;
-        feedType?: string;
-        isActive?: boolean;
-      };
+  jobId: string | PopulatedJobSummary;
   applicantId: string;
   applicantName: string;
   applicantEmail: string;
+  applicantContact?: string;
   phoneNumber?: string;
   coverNote?: string;
   resumeUrl?: string;
