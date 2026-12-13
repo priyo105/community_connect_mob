@@ -32,7 +32,7 @@ export type JobsStackParamList = {
   JobsAndGigsHub: undefined;
   JobsListing: { mode?: 'standard' | 'quick-gigs' };
   JobDetail: { job: JobItem };
-  PostJob: { mode?: 'standard' | 'quick-gigs' };
+  postjob: { mode?: 'standard' | 'quick-gigs' };
 };
 
 interface JobsListingScreenProps {
@@ -309,11 +309,7 @@ export default function JobsListingScreen({
   };
 
   const handleFabPress = () => {
-    if (onPostPress) {
-      onPostPress(mode);
-    } else {
-      navigation.navigate('PostJob', { mode });
-    }
+    navigation.navigate('postjob',{mode})
   };
 
   const openFilterModal = () => {

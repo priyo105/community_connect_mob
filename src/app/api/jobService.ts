@@ -40,6 +40,26 @@ export interface JobsResponse {
   };
 }
 
+export interface CreateJobPayload {
+  title: string;
+  companyName: string;
+  category: string;
+  feedType: 'standard' | 'quick-gig' | string;
+  description: string;
+  ukCity: string;
+  isStudentFriendly: boolean;
+  noExperienceRequired: boolean;
+  salaryRange: string;
+  deadline: string; // ISO string e.g. "2026-12-10T23:59:59.000Z"
+}
+
+export interface CreateJobResponse {
+  message?: string;
+  job?: JobItem;
+  remainingFreePosts?: number;
+  [key: string]: any;
+}
+
 export const jobsService = {
   // GET /api/jobs/standard
   getStandardJobs: async (params?: JobQueryParams): Promise<JobsResponse> => {
@@ -76,6 +96,25 @@ export const jobsService = {
         data: error?.response?.data,
         url: `${error?.config?.baseURL || ''}${error?.config?.url || ''}`,
         params: error?.config?.params,
+      });
+      throw error;
+    }
+  },
+
+  // POST /api/jobs
+  createJob: async (payload: CreateJobPayload): Promise<CreateJobResponse> => {
+    try {
+      const response = await apiClient.post<CreateJobResponse>('/api/jobs', payload, {
+        baseURL: JOBS_BASE_URL,
+      });
+      return response.data;
+    } catch (error: any) {
+      console.error('[jobsService] POST /api/jobs FAILED:', {
+        message: error?.message,
+        status: error?.response?.status,
+        data: error?.response?.data,
+        url: `${error?.config?.baseURL || ''}${error?.config?.url || ''}`,
+        payload,
       });
       throw error;
     }
