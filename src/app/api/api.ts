@@ -10,11 +10,24 @@ export const apiClient = axios.create({
   },
 });
 
+const AUTH_SKIP_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh-token',
+];
+
+function isAuthRoute(url?: string): boolean {
+  if (!url) return false;
+  return AUTH_SKIP_PATHS.some((path) => url.includes(path));
+}
+
 apiClient.interceptors.request.use(
   async (config) => {
-    const token = await tokenStorage.getAccessToken();
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    if (!isAuthRoute(config.url)) {
+      const token = await tokenStorage.getAccessToken();
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
     return config;
   },
@@ -59,7 +72,12 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (originalRequest && isAuthTokenExpiredError(error) && !originalRequest._retry) {
+    if (
+      originalRequest &&
+      !isAuthRoute(originalRequest.url) &&
+      isAuthTokenExpiredError(error) &&
+      !originalRequest._retry
+    ) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -84,7 +102,14 @@ apiClient.interceptors.response.use(
           refreshToken,
         });
 
-        const { accessToken, refreshToken: newRefreshToken } = response.data;
+        const payload = response.data?.data ?? response.data;
+        const accessToken: string | undefined = payload?.accessToken;
+        // Fallback to existing refreshToken if backend doesn't return a new one
+        const newRefreshToken: string = payload?.refreshToken ?? refreshToken;
+
+        if (!accessToken) {
+          throw new Error('Refresh response did not include an accessToken');
+        }
 
         await tokenStorage.setTokens(accessToken, newRefreshToken);
 
@@ -95,7 +120,13 @@ apiClient.interceptors.response.use(
         isRefreshing = false;
 
         return apiClient(originalRequest);
-      } catch (refreshError) {
+      } catch (refreshError: any) {
+        console.error('[api] Refresh token failed:', {
+          message: refreshError?.message,
+          status: refreshError?.response?.status,
+          data: refreshError?.response?.data,
+        });
+
         processQueue(refreshError, null);
         isRefreshing = false;
 

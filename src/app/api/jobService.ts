@@ -10,12 +10,18 @@ export interface JobQueryParams {
   limit?: number;
 }
 
+export interface JobCategory {
+  _id: string;
+  name: string;
+  slug?: string;
+}
+
 export interface JobItem {
   _id: string;
   posterId?: string;
   title: string;
   companyName?: string;
-  category?: string | null;
+  category?: string | JobCategory | null;
   feedType?: 'standard' | 'quick-gig' | string;
   description?: string;
   ukCity?: string;
@@ -32,12 +38,43 @@ export interface JobItem {
 }
 
 export interface JobsResponse {
+  success?: boolean;
+  count?: number;
   jobs: JobItem[];
-  pagination: {
+  pagination?: {
     total: number;
     page: number;
     pages: number;
   };
+}
+
+export interface MyJobsResponse {
+  success?: boolean;
+  count?: number;
+  jobs: JobItem[];
+}
+
+export interface JobApplicationItem {
+  _id: string;
+  jobId: string;
+  applicantId: string;
+  applicantName: string;
+  applicantEmail: string;
+  coverNote?: string;
+  resumeUrl?: string;
+  expectedSalary?: string;
+  applicantContact?: string;
+  relevantExperience?: string;
+  status?: 'pending' | 'shortlisted' | 'rejected' | string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface JobApplicationsResponse {
+  success?: boolean;
+  jobTitle?: string;
+  count?: number;
+  applications: JobApplicationItem[];
 }
 
 export interface CreateJobPayload {
@@ -96,6 +133,45 @@ export const jobsService = {
         data: error?.response?.data,
         url: `${error?.config?.baseURL || ''}${error?.config?.url || ''}`,
         params: error?.config?.params,
+      });
+      throw error;
+    }
+  },
+
+  // GET /api/jobs/my-jobs
+  getMyJobs: async (): Promise<MyJobsResponse> => {
+    try {
+      const response = await apiClient.get<MyJobsResponse>('/api/jobs/my-jobs', {
+        baseURL: JOBS_BASE_URL,
+      });
+      return response.data;
+    } catch (error: any) {
+      console.error('[jobsService] GET /api/jobs/my-jobs FAILED:', {
+        message: error?.message,
+        status: error?.response?.status,
+        data: error?.response?.data,
+        url: `${error?.config?.baseURL || ''}${error?.config?.url || ''}`,
+      });
+      throw error;
+    }
+  },
+
+  // GET /api/applications/job/:jobId
+  getJobApplications: async (jobId: string): Promise<JobApplicationsResponse> => {
+    try {
+      const response = await apiClient.get<JobApplicationsResponse>(
+        `/api/applications/job/${jobId}`,
+        {
+          baseURL: JOBS_BASE_URL,
+        }
+      );
+      return response.data;
+    } catch (error: any) {
+      console.error(`[jobsService] GET /api/applications/job/${jobId} FAILED:`, {
+        message: error?.message,
+        status: error?.response?.status,
+        data: error?.response?.data,
+        url: `${error?.config?.baseURL || ''}${error?.config?.url || ''}`,
       });
       throw error;
     }

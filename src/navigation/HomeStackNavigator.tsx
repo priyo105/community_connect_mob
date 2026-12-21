@@ -2,10 +2,15 @@ import AppliedJobsScreen from '@/app/jobs/ApplyJobs/AppliedJobsByUser';
 import ApplyJobScreen from '@/app/jobs/ApplyJobs/ApplyJobsScreen';
 import JobDetailScreen from '@/app/jobs/JobDetaills';
 import JobsListingScreen from '@/app/jobs/JobListing';
+import CandidateDetailsScreen from '@/app/jobs/postedjobsMe/CandidateDetails';
+import JobApplicantsScreen from '@/app/jobs/postedjobsMe/JobApplicant';
+import PostedJobsScreen from '@/app/jobs/postedjobsMe/PostedJobsScreen';
+import ResumeViewerScreen from '@/app/jobs/postedjobsMe/ResumeViewer';
 import PostJobScreen from '@/app/jobs/PostJobs/PostJob';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from '../app/home/HomeScreen';
 import JobsAndGigsScreen from '../app/jobs/JobCategorySelection';
+
 export type HomeStackParamList = {
   HomeDashboard: undefined;
   JobsAndGigsHub: undefined;
@@ -14,6 +19,10 @@ export type HomeStackParamList = {
   ApplyJob: undefined;
   appliedjob: undefined;
   postjob: undefined;
+  postedjob: undefined;
+  JobApplicants:undefined;
+  CandidateDetails:undefined;
+  resumeViewer:undefined;
 };
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -55,6 +64,32 @@ export default function HomeStackNavigator({ user }: { user: any }) {
       <Stack.Screen
         name="postjob"
         component={PostJobScreen}
+        options={{ headerShown: false }}
+      />
+
+
+      <Stack.Screen
+        name="postedjob"
+        component={PostedJobsScreen}
+        options={{ headerShown: false }}
+      />
+
+
+      <Stack.Screen
+        name="JobApplicants"
+        component={JobApplicantsScreen}
+        options={{ headerShown: false }}
+      />
+
+         <Stack.Screen
+        name="CandidateDetails"
+        component={CandidateDetailsScreen}
+        options={{ headerShown: false }}
+      />
+
+             <Stack.Screen
+        name="resumeViewer"
+        component={ResumeViewerScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>

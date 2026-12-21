@@ -1,5 +1,5 @@
 export const BASE_URL = 'http://192.168.1.40:5001';
-export const JOBS_BASE_URL = 'http://10.0.2.2:5002';
+export const JOBS_BASE_URL = 'http://192.168.1.40:5002';
 
 
 //cloudfare r2 s3 bucket for file uploads---as 10 GB is free and can be scaled as the app grows......using it instead of AWS bucket

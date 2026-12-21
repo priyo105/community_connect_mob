@@ -49,7 +49,7 @@ export function buildApplyJobPayload(
   return {
     applicantName: draft.applicantName.trim(),
     applicantEmail: draft.applicantEmail.trim(),
-    phoneNumber: draft.phoneNumber?.trim() || undefined,
+    applicantContact: draft.phoneNumber?.trim() || undefined,
     relevantExperience: draft.relevantExperience?.trim() || undefined,
     expectedSalary: draft.expectedSalary?.trim() || undefined,
     coverNote: draft.coverNote?.trim() || undefined,
