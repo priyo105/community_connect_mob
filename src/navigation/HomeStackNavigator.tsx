@@ -10,7 +10,7 @@ import PostJobScreen from '@/app/jobs/PostJobs/PostJob';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from '../app/home/HomeScreen';
 import JobsAndGigsScreen from '../app/jobs/JobCategorySelection';
-
+import MarriageStackNavigator from './MarriageNavigator';
 export type HomeStackParamList = {
   HomeDashboard: undefined;
   JobsAndGigsHub: undefined;
@@ -20,9 +20,10 @@ export type HomeStackParamList = {
   appliedjob: undefined;
   postjob: undefined;
   postedjob: undefined;
-  JobApplicants:undefined;
-  CandidateDetails:undefined;
-  resumeViewer:undefined;
+  JobApplicants: undefined;
+  CandidateDetails: undefined;
+  resumeViewer: undefined;
+  MarriageHub: undefined; // <-- add this
 };
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -81,17 +82,19 @@ export default function HomeStackNavigator({ user }: { user: any }) {
         options={{ headerShown: false }}
       />
 
-         <Stack.Screen
+      <Stack.Screen
         name="CandidateDetails"
         component={CandidateDetailsScreen}
         options={{ headerShown: false }}
       />
 
-             <Stack.Screen
+      <Stack.Screen
         name="resumeViewer"
         component={ResumeViewerScreen}
         options={{ headerShown: false }}
       />
+
+      <Stack.Screen name="MarriageHub" component={MarriageStackNavigator} />
     </Stack.Navigator>
   );
 }

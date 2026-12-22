@@ -6,6 +6,7 @@ import Header from '../components/Header';
 import CategoryCard from '../components/commons/CategoryCard';
 import LanguageSwitcher from '../components/commons/LanguageSwitcher';
 import RecommendationCard from '../components/commons/RecomendationCard';
+import { useMarriageOnboardingGate } from '../hooks/useMarriageOnboardingGate';
 
 interface HomeScreenProps {
     user: any;
@@ -15,6 +16,39 @@ export default function HomeScreen({ user }: HomeScreenProps) {
     const navigation = useNavigation<any>();
     const userName = user?.fullName || 'Community Member';
     const { t } = useLocalization();
+
+    const {
+        loading: checkingMarriageProfile,
+        existingProfile,
+        needsOnboarding,
+        refresh: refreshMarriageGate,
+    } = useMarriageOnboardingGate();
+
+    const handleMarriagePress = async () => {
+        if (checkingMarriageProfile) return;
+
+        if (!needsOnboarding && existingProfile) {
+            navigation.navigate('MarriageHub', {
+                screen: 'Matchmaking',
+                params: { profile: existingProfile },
+            });
+            return;
+        }
+
+        await refreshMarriageGate();
+
+        if (needsOnboarding) {
+            navigation.navigate('MarriageHub', {
+                screen: 'MarriageOnboarding',
+                params: { initialDraft: existingProfile },
+            });
+        } else {
+            navigation.navigate('MarriageHub', {
+                screen: 'Matchmaking',
+                params: { profile: existingProfile },
+            });
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -65,7 +99,12 @@ export default function HomeScreen({ user }: HomeScreenProps) {
                     />
                     <CategoryCard title={t('housing')} icon={require('../../assets/house.png')} backgroundColor="#FEF3C7" onPress={() => { }} />
                     <CategoryCard title={t('communityEvents')} icon={require('../../assets/banner.png')} backgroundColor="#DCFCE7" onPress={() => { }} />
-                    <CategoryCard title={t('marriage')} icon={require('../../assets/wedding-couple.png')} backgroundColor="#F3E8FF" onPress={() => { }} />
+                    <CategoryCard
+                        title={t('marriage')}
+                        icon={require('../../assets/wedding-couple.png')}
+                        backgroundColor="#F3E8FF"
+                        onPress={handleMarriagePress}
+                    />
                     <CategoryCard title={t('marketplace')} icon={require('../../assets/market.png')} backgroundColor="#FEE2E2" onPress={() => { }} />
                     <CategoryCard title={t('offersAndDiscounts')} icon={require('../../assets/offer.png')} backgroundColor="#FEE2E2" onPress={() => { }} />
                     <CategoryCard title={t('business')} icon={require('../../assets/entrepreneur.png')} backgroundColor="#E0F2FE" onPress={() => { }} />
