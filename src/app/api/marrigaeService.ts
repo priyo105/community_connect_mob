@@ -1,3 +1,4 @@
+import * as FileSystem from 'expo-file-system/legacy';
 import { apiClient } from './api';
 import { MARRIAGE_BASE_URL } from './apiUrls';
 
@@ -107,6 +108,13 @@ export interface DeleteProfileResponse {
   [key: string]: any;
 }
 
+function normalizeUploadMimeType(mimeType?: string): string {
+  const clean = (mimeType || 'image/jpeg').trim().toLowerCase();
+  if (clean === 'image/jpg') return 'image/jpeg';
+  if (['image/jpeg', 'image/png', 'image/webp'].includes(clean)) return clean;
+  return 'image/jpeg';
+}
+
 export const marriageService = {
   // GET /api/v1/profiles/me
   getMyProfiles: async (): Promise<MyProfilesResponse> => {
@@ -179,10 +187,14 @@ export const marriageService = {
     profileId: string,
     payload: PhotoUploadUrlPayload = { mimeType: 'image/jpeg' }
   ): Promise<PhotoUploadUrlResponse> => {
+    const normalizedPayload: PhotoUploadUrlPayload = {
+      ...payload,
+      mimeType: normalizeUploadMimeType(payload.mimeType),
+    };
     try {
       const response = await apiClient.post<PhotoUploadUrlResponse>(
         `/api/v1/profiles/${profileId}/photos/upload-url`,
-        payload,
+        normalizedPayload,
         {
           baseURL: MARRIAGE_BASE_URL,
         }
@@ -196,39 +208,52 @@ export const marriageService = {
           status: error?.response?.status,
           data: error?.response?.data,
           url: `${error?.config?.baseURL || ''}${error?.config?.url || ''}`,
-          payload,
+          payload: normalizedPayload,
         }
       );
       throw error;
     }
   },
 
-  // Direct PUT to Cloudflare R2 presigned URL (not through apiClient so no auth header is attached)
+  // Direct PUT to Cloudflare R2 presigned URL via native binary upload (no auth header)
   uploadPhotoToR2: async (
     uploadUrl: string,
     fileUri: string,
     mimeType = 'image/jpeg'
   ): Promise<void> => {
+    const contentType = normalizeUploadMimeType(mimeType);
     try {
-      const fileRes = await fetch(fileUri);
-      const blob = await fileRes.blob();
+      const fileInfo = await FileSystem.getInfoAsync(fileUri);
+      console.log('[marriageService] Local file info:', fileInfo);
 
-      const putRes = await fetch(uploadUrl, {
-        method: 'PUT',
+      if (!fileInfo.exists) {
+        throw new Error('Local photo is missing');
+      }
+
+      if ((fileInfo.size ?? 0) < 1024) {
+        throw new Error(
+          `Local photo too small (${fileInfo.size ?? 0} bytes)`
+        );
+      }
+
+      const result = await FileSystem.uploadAsync(uploadUrl, fileUri, {
+        httpMethod: 'PUT',
+        uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
         headers: {
-          'Content-Type': mimeType,
+          'Content-Type': contentType,
         },
-        body: blob,
       });
 
-      if (!putRes.ok) {
-        throw new Error(`R2 upload failed with status ${putRes.status}`);
+      if (result.status < 200 || result.status >= 300) {
+        throw new Error(
+          `R2 upload failed with status ${result.status}: ${result.body}`
+        );
       }
     } catch (error: any) {
       console.error('[marriageService] PUT R2 presigned URL FAILED:', {
         message: error?.message,
         uploadUrl,
-        mimeType,
+        mimeType: contentType,
       });
       throw error;
     }
@@ -310,8 +335,4 @@ export const marriageService = {
       throw error;
     }
   },
-
-  
 };
-
-

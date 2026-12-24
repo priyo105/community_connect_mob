@@ -1,5 +1,5 @@
 import type { MatrimonyProfile } from '@/app/api/marrigaeService';
-import MatchMaking from '@/app/marriage/MatchMaking';
+import MatchFeedScreen from '@/app/marriage/MatchMaking';
 import { NikahOnboardingScreen } from '@/app/marriage/NikahOnboardingScreen';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
@@ -25,7 +25,11 @@ export default function MarriageStackNavigator() {
       </Stack.Screen>
 
       <Stack.Screen name="Matchmaking">
-        {() => <MatchMaking />}
+        {({ route }) => (
+          <MatchFeedScreen
+            activeProfileId={route.params?.profile?._id ?? ''}
+          />
+        )}
       </Stack.Screen>
     </Stack.Navigator>
   );
